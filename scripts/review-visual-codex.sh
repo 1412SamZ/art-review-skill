@@ -59,7 +59,7 @@ FINAL_MSG="$(mktemp)"
 EMPTY_CWD="$(mktemp -d)"
 trap 'rm -f "$RAW_LOG" "$FINAL_MSG"; rm -rf "$EMPTY_CWD"' EXIT
 
-codex exec -C "$EMPTY_CWD" --ephemeral --color never -s read-only -m "$MODEL" \
+if ! codex exec -C "$EMPTY_CWD" --skip-git-repo-check --ephemeral --color never -s read-only -m "$MODEL" \
   -o "$FINAL_MSG" "${IMG_ARGS[@]}" - <<PROMPT >"$RAW_LOG" 2>&1
 You are a strict, independent, read-only Visual QA & Art Critic. Inspect ONLY the attached image(s) directly. Do NOT run commands or edit files.
 
@@ -81,6 +81,11 @@ Output format MUST end with a standalone final line EXACTLY matching one of:
 VERDICT: PASS
 VERDICT: FAIL
 PROMPT
+then
+  tail -n 30 "$RAW_LOG" >&2 || true
+  echo "ART_REVIEW=FAIL reason=codex_exec_error" >&2
+  exit 1
+fi
 
 if [[ -n "$OUT_FILE" ]]; then
   mkdir -p "$(dirname "$OUT_FILE")"
