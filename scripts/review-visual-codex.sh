@@ -42,18 +42,24 @@ if ! command -v codex >/dev/null 2>&1; then
   exit 1
 fi
 
-IMG_ARGS=(-i "$MATRIX")
+abs_path() {
+  python3 -c 'import os,sys; print(os.path.abspath(sys.argv[1]))' "$1"
+}
+
+MATRIX_ABS="$(abs_path "$MATRIX")"
+IMG_ARGS=(-i "$MATRIX_ABS")
 if [[ -n "$ANCHOR" ]]; then
   [[ -f "$ANCHOR" ]] || { echo "FAIL: anchor not found: $ANCHOR" >&2; exit 2; }
-  IMG_ARGS+=(-i "$ANCHOR")
+  IMG_ARGS+=(-i "$(abs_path "$ANCHOR")")
 fi
 
 RUBRIC_TEXT="$(cat "$RUBRIC")"
 RAW_LOG="$(mktemp)"
 FINAL_MSG="$(mktemp)"
-trap 'rm -f "$RAW_LOG" "$FINAL_MSG"' EXIT
+EMPTY_CWD="$(mktemp -d)"
+trap 'rm -f "$RAW_LOG" "$FINAL_MSG"; rm -rf "$EMPTY_CWD"' EXIT
 
-codex exec --ephemeral --color never -s read-only -m "$MODEL" \
+codex exec -C "$EMPTY_CWD" --ephemeral --color never -s read-only -m "$MODEL" \
   -o "$FINAL_MSG" "${IMG_ARGS[@]}" - <<PROMPT >"$RAW_LOG" 2>&1
 You are a strict, independent, read-only Visual QA & Art Critic. Inspect ONLY the attached image(s) directly. Do NOT run commands or edit files.
 
